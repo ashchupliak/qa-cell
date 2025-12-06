@@ -1,0 +1,14 @@
+{
+  "name": "qa-cell-marketplace",
+  "owner": {
+    "name": "Andrii Shchupliak"
+  },
+  "description": "QA Cell - AI-powered quality control for CI/CD pipelines",
+  "plugins": [
+    {
+      "name": "qa-cell",
+      "source": "./",
+      "description": "QA Cell agent for PR analysis, policy-driven quality gates, flake tracking, test impact analysis, and UX flow coverage. Integrates with GitHub, TeamCity, and issue trackers."
+    }
+  ]
+}

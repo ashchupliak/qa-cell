@@ -1,0 +1,211 @@
+# QA Cell Policies Configuration
+# Copy to .qa-cell/policies.yaml in your project
+
+version: "1.0"
+org: "your-organization"
+
+# ============================================================================
+# COVERAGE POLICIES
+# Define minimum coverage thresholds for different scopes
+# ============================================================================
+coverage:
+  # Critical user flows must have high coverage
+  critical_flows:
+    minimum: 80                    # Percentage
+    enforcement: block             # block | warn | track
+    description: "Critical user journeys must be well-tested"
+
+  # New code introduced in PR
+  new_code:
+    minimum: 70
+    enforcement: warn
+    exclude_patterns:
+      - "**/*.generated.*"
+      - "**/migrations/**"
+      - "**/__mocks__/**"
+
+  # Prevent coverage regression
+  regression:
+    max_decrease: 2                # Max % decrease allowed
+    enforcement: block
+    baseline: main                 # Branch to compare against
+
+  # Overall project coverage (informational)
+  overall:
+    target: 75
+    enforcement: track             # Just track, don't gate
+
+# ============================================================================
+# FLAKE POLICIES
+# Define how flaky tests are detected and managed
+# ============================================================================
+flakes:
+  # Organization-wide flake rate threshold
+  max_rate:
+    threshold: 5                   # Percentage
+    window_days: 7                 # Rolling window
+    enforcement: warn
+
+  # Retry configuration for potentially flaky tests
+  retry:
+    max_attempts: 2
+    backoff: linear                # linear | exponential | none
+    backoff_base_ms: 1000
+    conditions:                    # Only retry on these failure types
+      - timeout
+      - network_error
+      - element_not_found
+
+  # Quarantine rules for confirmed flaky tests
+  quarantine:
+    trigger: 3_in_10               # 3 failures in 10 runs
+    duration_days: 7
+    require_owner: true            # Must assign owner when quarantining
+    max_extensions: 2              # Max times to extend quarantine
+    auto_release:
+      consecutive_passes: 5        # Release after N consecutive passes
+      enabled: true
+
+  # Notifications
+  notifications:
+    on_new_flake: true
+    on_quarantine: true
+    on_release: true
+    channels:
+      - slack: "#qa-alerts"
+      - email: "qa-team@company.com"
+
+# ============================================================================
+# BUDGET POLICIES
+# Control CI resource usage
+# ============================================================================
+budget:
+  # Maximum CI time per PR
+  pr_time:
+    max_minutes: 15
+    enforcement: warn
+    allow_override: true
+    override_approvers:
+      - tech_lead
+      - qa_lead
+
+  # Daily CI budget for the org
+  daily_limit:
+    max_hours: 100
+    enforcement: throttle          # Throttle new runs when exceeded
+    priority_queue: true           # High-priority PRs run first
+
+  # Parallel job limits
+  parallel_jobs:
+    max_per_pr: 5
+    max_total: 50
+
+# ============================================================================
+# RISK POLICIES
+# Handle high-risk changes specially
+# ============================================================================
+risk:
+  # Components that require expanded testing
+  high_risk_components:
+    - auth
+    - payments
+    - checkout
+    - data_migration
+    - billing
+
+  # Action when high-risk component changed
+  high_risk_action: expand_tests   # expand_tests | full_suite | require_approval
+
+  # Security-sensitive paths
+  security:
+    paths:
+      - "**/auth/**"
+      - "**/crypto/**"
+      - "**/secrets/**"
+      - "**/security/**"
+      - "**/*.pem"
+      - "**/*.key"
+    action: require_security_review
+
+  # Breaking change detection
+  breaking_changes:
+    detect_api_changes: true
+    detect_schema_changes: true
+    detect_config_changes: true
+    enforcement: require_approval
+
+# ============================================================================
+# TEST IMPACT ANALYSIS (TIA) POLICIES
+# Configure how tests are selected
+# ============================================================================
+tia:
+  # Selection strategy
+  strategy: balanced               # conservative | balanced | aggressive
+
+  # Confidence thresholds
+  confidence:
+    include_above: 70              # Include tests with confidence >= 70%
+    exclude_below: 30              # Exclude tests with confidence < 30%
+
+  # Fallback rules
+  fallback:
+    on_no_mapping: run_related     # run_related | run_all | skip
+    on_config_change: run_all
+    on_build_change: run_all
+
+  # Maximum tests to select (safety limit)
+  max_selected: 500
+
+  # Always include these tests
+  always_include:
+    - "**/smoke/**"
+    - "**/critical/**"
+
+  # Never skip these test patterns
+  never_skip:
+    - "**/auth.*.test.*"
+    - "**/payment.*.test.*"
+
+# ============================================================================
+# OVERRIDE POLICIES
+# Rules for policy exceptions
+# ============================================================================
+overrides:
+  allowed: true
+  require_reason: true
+  require_ticket: true
+  max_duration_hours: 48
+  approvers:
+    - tech_lead
+    - qa_lead
+    - engineering_manager
+  audit_all: true                  # Log all override requests
+
+# ============================================================================
+# REPORTING
+# Configure how results are reported
+# ============================================================================
+reporting:
+  # PR comments
+  pr_comment:
+    enabled: true
+    format: markdown
+    include_details: true
+    collapse_passed: true
+
+  # Commit status
+  commit_status:
+    enabled: true
+    context: "QA Cell"
+
+  # Dashboard metrics
+  dashboard:
+    enabled: true
+    retention_days: 90
+
+  # Slack notifications
+  slack:
+    enabled: false
+    webhook_env: "SLACK_QA_WEBHOOK"
+    on_block: true
+    on_warn: false

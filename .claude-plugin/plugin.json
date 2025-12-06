@@ -1,0 +1,22 @@
+{
+  "name": "qa-cell",
+  "description": "QA Cell - AI-powered quality control agent for PR analysis, policy-driven gates, flake tracking, and UX coverage insights",
+  "version": "1.0.0",
+  "author": {
+    "name": "Andrii Shchupliak"
+  },
+  "homepage": "https://github.com/ashchupliak/qa-cell",
+  "repository": "https://github.com/ashchupliak/qa-cell.git",
+  "license": "MIT",
+  "keywords": [
+    "qa",
+    "testing",
+    "quality-gates",
+    "flaky-tests",
+    "test-impact-analysis",
+    "coverage",
+    "ci-cd",
+    "automation"
+  ],
+  "hooks": "./hooks/hooks.json"
+}

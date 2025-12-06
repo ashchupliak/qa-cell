@@ -1,0 +1,30 @@
+# QA Cell runtime files
+.qa-cell/activity.log
+.qa-cell/sessions.log
+.qa-cell/test-history.json
+.qa-cell/coverage-report.json
+.qa-cell/flake-report.json
+.qa-cell/timing-estimates.json
+.qa-cell/quarantine.txt
+
+# Local overrides
+.qa-cell/policies.local.yaml
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Node (if using scripts)
+node_modules/
+package-lock.json
+
+# Python (if using scripts)
+__pycache__/
+*.pyc
+.venv/

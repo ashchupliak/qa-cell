@@ -1,0 +1,295 @@
+# QA Cell Critical Flows Configuration
+# Copy to .qa-cell/flows.yaml in your project
+
+version: "1.0"
+
+# ============================================================================
+# CRITICAL USER FLOWS
+# Define the user journeys that must be well-tested
+# ============================================================================
+flows:
+  # --------------------------------------------------------------------------
+  # Authentication Flows
+  # --------------------------------------------------------------------------
+  - id: login_flow
+    name: User Login
+    criticality: CRITICAL
+    description: User authenticates and reaches the main dashboard
+    owner: "@auth-team"
+
+    states:
+      - id: login_page
+        name: Login Page
+        entry_points:
+          - "/login"
+          - "/signin"
+        elements:
+          - email_input
+          - password_input
+          - submit_button
+
+      - id: mfa_challenge
+        name: MFA Challenge
+        optional: true
+        elements:
+          - mfa_code_input
+          - verify_button
+
+      - id: dashboard
+        name: Dashboard
+        success_state: true
+        elements:
+          - user_menu
+          - main_content
+
+    transitions:
+      - from: login_page
+        to: dashboard
+        action: submit_valid_credentials
+        condition: "!mfa_enabled"
+
+      - from: login_page
+        to: mfa_challenge
+        action: submit_valid_credentials
+        condition: "mfa_enabled"
+
+      - from: mfa_challenge
+        to: dashboard
+        action: submit_valid_mfa
+
+    error_states:
+      - id: invalid_credentials
+        from: login_page
+        trigger: wrong_password
+        expected_message: "Invalid email or password"
+
+      - id: account_locked
+        from: login_page
+        trigger: too_many_attempts
+        expected_message: "Account locked"
+
+      - id: mfa_failed
+        from: mfa_challenge
+        trigger: wrong_mfa_code
+        expected_message: "Invalid code"
+
+  # --------------------------------------------------------------------------
+  - id: logout_flow
+    name: User Logout
+    criticality: HIGH
+    description: User logs out and session is cleared
+
+    states:
+      - id: authenticated
+        name: Authenticated State
+      - id: logged_out
+        name: Logged Out
+        success_state: true
+
+    transitions:
+      - from: authenticated
+        to: logged_out
+        action: click_logout
+
+  # --------------------------------------------------------------------------
+  - id: password_reset_flow
+    name: Password Reset
+    criticality: HIGH
+    description: User recovers account access via email
+
+    states:
+      - id: login_page
+        name: Login Page
+      - id: reset_request
+        name: Reset Request Form
+      - id: email_sent
+        name: Email Sent Confirmation
+      - id: new_password_form
+        name: New Password Form
+      - id: reset_complete
+        name: Reset Complete
+        success_state: true
+
+    transitions:
+      - from: login_page
+        to: reset_request
+        action: click_forgot_password
+      - from: reset_request
+        to: email_sent
+        action: submit_email
+      - from: email_sent
+        to: new_password_form
+        action: click_reset_link
+      - from: new_password_form
+        to: reset_complete
+        action: submit_new_password
+
+  # --------------------------------------------------------------------------
+  # E-Commerce Flows
+  # --------------------------------------------------------------------------
+  - id: checkout_flow
+    name: Checkout
+    criticality: CRITICAL
+    description: User completes a purchase
+    owner: "@commerce-team"
+
+    states:
+      - id: cart_with_items
+        name: Shopping Cart
+        precondition: "cart.items.length > 0"
+
+      - id: shipping_form
+        name: Shipping Information
+        elements:
+          - address_input
+          - city_input
+          - postal_code_input
+
+      - id: payment_form
+        name: Payment Information
+        elements:
+          - card_number_input
+          - expiry_input
+          - cvv_input
+
+      - id: review_order
+        name: Order Review
+        optional: true
+
+      - id: processing
+        name: Processing Payment
+        transient: true
+
+      - id: order_confirmation
+        name: Order Confirmation
+        success_state: true
+        elements:
+          - order_number
+          - confirmation_message
+
+    transitions:
+      - from: cart_with_items
+        to: shipping_form
+        action: proceed_to_checkout
+
+      - from: shipping_form
+        to: payment_form
+        action: submit_shipping
+        validation:
+          - address_valid
+          - postal_code_valid
+
+      - from: payment_form
+        to: review_order
+        action: submit_payment
+        condition: "review_enabled"
+
+      - from: payment_form
+        to: processing
+        action: submit_payment
+        condition: "!review_enabled"
+
+      - from: review_order
+        to: processing
+        action: confirm_order
+
+      - from: processing
+        to: order_confirmation
+        action: payment_success
+
+    error_states:
+      - id: payment_declined
+        from: processing
+        trigger: card_declined
+        expected_message: "Payment declined"
+
+      - id: insufficient_funds
+        from: processing
+        trigger: insufficient_funds
+        expected_message: "Insufficient funds"
+
+      - id: invalid_address
+        from: shipping_form
+        trigger: address_validation_failed
+        expected_message: "Invalid address"
+
+  # --------------------------------------------------------------------------
+  # Search & Browse Flows
+  # --------------------------------------------------------------------------
+  - id: search_flow
+    name: Product Search
+    criticality: MEDIUM
+    description: User searches for and finds products
+
+    states:
+      - id: homepage
+        name: Homepage
+      - id: search_results
+        name: Search Results
+      - id: product_detail
+        name: Product Detail
+        success_state: true
+
+    transitions:
+      - from: homepage
+        to: search_results
+        action: submit_search
+      - from: search_results
+        to: product_detail
+        action: click_product
+
+    error_states:
+      - id: no_results
+        from: search_results
+        trigger: empty_search
+        expected_message: "No products found"
+
+# ============================================================================
+# TEST MAPPINGS
+# Map existing tests to flows (can also use annotations in test files)
+# ============================================================================
+test_mappings:
+  - test: tests/e2e/auth/login.spec.ts
+    flows:
+      - login_flow
+    states_covered:
+      - login_page
+      - dashboard
+    transitions_covered:
+      - login_page -> dashboard
+
+  - test: tests/e2e/auth/mfa.spec.ts
+    flows:
+      - login_flow
+    states_covered:
+      - login_page
+      - mfa_challenge
+      - dashboard
+    transitions_covered:
+      - login_page -> mfa_challenge
+      - mfa_challenge -> dashboard
+
+  - test: tests/e2e/checkout/checkout.spec.ts
+    flows:
+      - checkout_flow
+    states_covered:
+      - cart_with_items
+      - shipping_form
+      - payment_form
+      - processing
+    transitions_covered:
+      - cart_with_items -> shipping_form
+      - shipping_form -> payment_form
+      - payment_form -> processing
+    # Note: order_confirmation state missing!
+
+  - test: tests/e2e/search/search.spec.ts
+    flows:
+      - search_flow
+    states_covered:
+      - homepage
+      - search_results
+      - product_detail
+    transitions_covered:
+      - homepage -> search_results
+      - search_results -> product_detail

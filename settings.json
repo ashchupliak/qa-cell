@@ -1,0 +1,29 @@
+{
+  "alwaysThinkingEnabled": true,
+  "model": "opus",
+  "permissions": {
+    "defaultMode": "bypassPermissions",
+    "allow": [
+      "Bash(*)",
+      "Read(**)",
+      "Write(.qa-cell/**)",
+      "Edit(.qa-cell/**)",
+      "Glob(**)",
+      "Grep(**)",
+      "WebFetch(*)",
+      "WebSearch(*)",
+      "Task(*)",
+      "mcp__github__*"
+    ],
+    "deny": [
+      "Write(.env*)",
+      "Edit(.env*)",
+      "Read(**/*secret*)",
+      "Write(**/*secret*)"
+    ]
+  },
+  "commitMessagePolicy": {
+    "neverMentionAssistant": true,
+    "neverMentionClaude": true
+  }
+}
